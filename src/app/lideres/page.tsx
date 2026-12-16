@@ -342,7 +342,7 @@ export default function LideresPage() {
         <h2 className="text-lg font-bold text-slate-900">
           Líderes por Departamento (Top {limite})
         </h2>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {[...deptOfensivos, ...deptPitcheo].map((dep) => {
             const list = playerStats
               .filter((p) => (!dep.onlyQual || mostrarTodos || p.al >= minAL) && dep.fn(p) > 0)
@@ -353,20 +353,20 @@ export default function LideresPage() {
                 key={dep.label}
                 className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
               >
-                <div className="text-xs font-bold uppercase tracking-wide text-slate-500 mb-2">
+                <div className="text-xs font-bold uppercase tracking-wide text-slate-600 mb-2.5 border-b border-slate-100 pb-2">
                   {dep.label}
                 </div>
                 {list.length === 0 ? (
                   <div className="text-xs text-slate-400">Sin registros</div>
                 ) : (
-                  <ul className="space-y-1.5 text-xs max-h-60 overflow-y-auto pr-1">
+                  <ul className="space-y-1.5 text-xs sm:text-sm max-h-72 overflow-y-auto pr-1">
                     {list.map((p, i) => (
-                      <li key={p.jugador.id} className="flex items-center justify-between gap-2">
-                        <span className="truncate text-slate-800">
+                      <li key={p.jugador.id} className="flex items-center justify-between gap-3">
+                        <span className="text-slate-800">
                           <strong>{i + 1}.</strong> {p.jugador.nombre}{' '}
-                          <span className="text-slate-400">({p.equipo.nombre})</span>
+                          <span className="text-slate-500">({p.equipo.numero}.- {p.equipo.nombre})</span>
                         </span>
-                        <span className="font-bold text-blue-700">{dep.fn(p)}</span>
+                        <span className="font-bold text-blue-700 shrink-0">{dep.fn(p)}</span>
                       </li>
                     ))}
                   </ul>
