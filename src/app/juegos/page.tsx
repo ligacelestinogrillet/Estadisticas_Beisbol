@@ -89,6 +89,7 @@ export default function JuegosPage() {
   const [editFecha, setEditFecha] = useState('');
   const [editSemana, setEditSemana] = useState('1');
   const [editNumJuego, setEditNumJuego] = useState('1');
+  const [activeCell, setActiveCell] = useState<{ playerId: string; col: string } | null>(null);
 
   const activeJuego = juegos.find((j) => j.id === activeJuegoId) || juegos[0] || null;
 
@@ -249,6 +250,17 @@ export default function JuegosPage() {
     : '';
   const currentRoster = jugadores.filter((j) => j.equipo_id === currentTeamId);
 
+  const thClass = (col: string) =>
+    activeCell?.col === col ? 'bg-blue-700 text-white' : '';
+
+  const tdClass = (playerId: string, col: string) => {
+    const sameRow = activeCell?.playerId === playerId;
+    const sameCol = activeCell?.col === col;
+    if (sameRow && sameCol) return 'bg-blue-100 ring-2 ring-inset ring-blue-500';
+    if (sameRow || sameCol) return 'bg-blue-50/80';
+    return '';
+  };
+
   const numInput = (
     jug: Jugador,
     juego: Juego,
@@ -260,12 +272,88 @@ export default function JuegosPage() {
         type="number"
         min={0}
         value={val}
+        onFocus={() => setActiveCell({ playerId: jug.id, col: field })}
         onChange={(e) => updateStatField(jug, juego, field, Math.max(0, Number(e.target.value)))}
-        className="w-11 rounded border border-slate-300 px-1 py-1 text-center text-xs focus:border-blue-600 focus:outline-none"
+        className="w-11 rounded border border-slate-300 bg-white px-1 py-1 text-center text-xs focus:border-blue-600 focus:outline-none"
       />
     ) : (
       <span>{val}</span>
     );
+
+  const inningStepper = (
+    jug: Jugador,
+    juego: Juego,
+    field: 'ij_str' | 'ip_str',
+    val: string
+  ) => {
+    if (!isScorekeeper) return <span>{val}</span>;
+    const step = (delta: number) => {
+      setActiveCell({ playerId: jug.id, col: field });
+      const nextOuts = Math.max(0, ipToOuts(val) + delta);
+      updateStatField(jug, juego, field, outsToIp(nextOuts));
+    };
+    return (
+      <div className="inline-flex items-center rounded border border-slate-300 bg-white">
+        <button
+          type="button"
+          onClick={() => step(-1)}
+          className="px-1.5 py-1 text-xs font-bold text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+          title="Disminuir 0.1 (1 out)"
+        >
+          −
+        </button>
+        <input
+          type="text"
+          value={val}
+          onFocus={() => setActiveCell({ playerId: jug.id, col: field })}
+          onChange={(e) => updateStatField(jug, juego, field, e.target.value)}
+          className="w-10 border-x border-slate-200 px-0.5 py-1 text-center text-xs focus:outline-none"
+          placeholder="0.0"
+        />
+        <button
+          type="button"
+          onClick={() => step(1)}
+          className="px-1.5 py-1 text-xs font-bold text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+          title="Incrementar 0.1 (1 out)"
+        >
+          +
+        </button>
+      </div>
+    );
+  };
+
+  const OFENSIVA_NUM_COLS: Array<{ key: keyof EditableStat; label: string }> = [
+    { key: 'vb', label: 'VB' },
+    { key: 'h', label: 'H' },
+    { key: 'dobles', label: '2B' },
+    { key: 'triples', label: '3B' },
+    { key: 'hr', label: 'HR' },
+    { key: 'k', label: 'K' },
+    { key: 'ca', label: 'CA' },
+    { key: 'ci', label: 'CI' },
+    { key: 'br', label: 'BR' },
+    { key: 'bb', label: 'BB' },
+    { key: 'db', label: 'DB' },
+    { key: 'sf', label: 'SF' },
+    { key: 'in_interf', label: 'IN' },
+  ];
+
+  const PITCHEO_NUM_COLS: Array<{ key: keyof EditableStat; label: string }> = [
+    { key: 'p_vb', label: 'VB' },
+    { key: 'p_c', label: 'C' },
+    { key: 'p_cl', label: 'CL' },
+    { key: 'p_h', label: 'H' },
+    { key: 'p_2b', label: '2B' },
+    { key: 'p_3b', label: '3B' },
+    { key: 'p_hr', label: 'HR' },
+    { key: 'p_k', label: 'K' },
+    { key: 'p_bb', label: 'BB' },
+    { key: 'p_db', label: 'DB' },
+    { key: 'p_w', label: 'W' },
+    { key: 'p_g', label: 'G' },
+    { key: 'p_p', label: 'P' },
+    { key: 'p_js', label: 'JS' },
+  ];
 
   return (
     <div className="space-y-6">
@@ -585,22 +673,14 @@ export default function JuegosPage() {
                     <thead className="border-b border-slate-200 bg-slate-50 uppercase text-slate-600">
                       <tr>
                         <th className="px-3 py-2">Jugador</th>
-                        <th className="px-1.5 py-2 text-center">AL</th>
-                        <th className="px-1.5 py-2 text-center">VB</th>
-                        <th className="px-1.5 py-2 text-center">H</th>
-                        <th className="px-1.5 py-2 text-center">2B</th>
-                        <th className="px-1.5 py-2 text-center">3B</th>
-                        <th className="px-1.5 py-2 text-center">HR</th>
-                        <th className="px-1.5 py-2 text-center">K</th>
-                        <th className="px-1.5 py-2 text-center">CA</th>
-                        <th className="px-1.5 py-2 text-center">CI</th>
-                        <th className="px-1.5 py-2 text-center">BR</th>
-                        <th className="px-1.5 py-2 text-center">BB</th>
-                        <th className="px-1.5 py-2 text-center">DB</th>
-                        <th className="px-1.5 py-2 text-center">SF</th>
-                        <th className="px-1.5 py-2 text-center">IN</th>
-                        <th className="px-1.5 py-2 text-center">IJ</th>
-                        <th className="px-1.5 py-2 text-center">PA</th>
+                        <th className={`px-1.5 py-2 text-center ${thClass('al')}`}>AL</th>
+                        {OFENSIVA_NUM_COLS.map((c) => (
+                          <th key={c.key} className={`px-1.5 py-2 text-center transition-colors ${thClass(c.key)}`}>
+                            {c.label}
+                          </th>
+                        ))}
+                        <th className={`px-1.5 py-2 text-center transition-colors ${thClass('ij_str')}`}>IJ</th>
+                        <th className={`px-1.5 py-2 text-center transition-colors ${thClass('pa')}`}>PA</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -614,72 +694,35 @@ export default function JuegosPage() {
                         currentRoster.map((jug) => {
                           const d = getPlayerDraft(jug, activeJuego);
                           const al = calcAL(d.vb, d.bb, d.db, d.sf);
+                          const rowActive = activeCell?.playerId === jug.id;
                           return (
-                            <tr key={jug.id} className="hover:bg-slate-50">
-                              <td className="px-3 py-2 font-semibold text-slate-900 whitespace-nowrap">
+                            <tr key={jug.id} className={rowActive ? 'bg-blue-50/60' : 'hover:bg-slate-50'}>
+                              <td
+                                className={`px-3 py-2 font-semibold whitespace-nowrap transition-colors ${
+                                  rowActive ? 'bg-blue-100 text-blue-950' : 'text-slate-900'
+                                }`}
+                              >
                                 {jug.numero}. {jug.nombre}
                               </td>
-                              <td className="px-1.5 py-2 text-center font-bold text-blue-700">
+                              <td className={`px-1.5 py-2 text-center font-bold text-blue-700 ${tdClass(jug.id, 'al')}`}>
                                 {al}
                               </td>
-                              <td className="px-1 py-1.5 text-center">
-                                {numInput(jug, activeJuego, 'vb', d.vb)}
+                              {OFENSIVA_NUM_COLS.map((c) => (
+                                <td
+                                  key={c.key}
+                                  className={`px-1 py-1.5 text-center transition-colors ${tdClass(jug.id, c.key)}`}
+                                >
+                                  {numInput(jug, activeJuego, c.key, Number(d[c.key]) || 0)}
+                                </td>
+                              ))}
+                              <td className={`px-1 py-1.5 text-center transition-colors ${tdClass(jug.id, 'ij_str')}`}>
+                                {inningStepper(jug, activeJuego, 'ij_str', d.ij_str)}
                               </td>
-                              <td className="px-1 py-1.5 text-center">
-                                {numInput(jug, activeJuego, 'h', d.h)}
-                              </td>
-                              <td className="px-1 py-1.5 text-center">
-                                {numInput(jug, activeJuego, 'dobles', d.dobles)}
-                              </td>
-                              <td className="px-1 py-1.5 text-center">
-                                {numInput(jug, activeJuego, 'triples', d.triples)}
-                              </td>
-                              <td className="px-1 py-1.5 text-center">
-                                {numInput(jug, activeJuego, 'hr', d.hr)}
-                              </td>
-                              <td className="px-1 py-1.5 text-center">
-                                {numInput(jug, activeJuego, 'k', d.k)}
-                              </td>
-                              <td className="px-1 py-1.5 text-center">
-                                {numInput(jug, activeJuego, 'ca', d.ca)}
-                              </td>
-                              <td className="px-1 py-1.5 text-center">
-                                {numInput(jug, activeJuego, 'ci', d.ci)}
-                              </td>
-                              <td className="px-1 py-1.5 text-center">
-                                {numInput(jug, activeJuego, 'br', d.br)}
-                              </td>
-                              <td className="px-1 py-1.5 text-center">
-                                {numInput(jug, activeJuego, 'bb', d.bb)}
-                              </td>
-                              <td className="px-1 py-1.5 text-center">
-                                {numInput(jug, activeJuego, 'db', d.db)}
-                              </td>
-                              <td className="px-1 py-1.5 text-center">
-                                {numInput(jug, activeJuego, 'sf', d.sf)}
-                              </td>
-                              <td className="px-1 py-1.5 text-center">
-                                {numInput(jug, activeJuego, 'in_interf', d.in_interf)}
-                              </td>
-                              <td className="px-1 py-1.5 text-center">
-                                {isScorekeeper ? (
-                                  <input
-                                    type="text"
-                                    value={d.ij_str}
-                                    onChange={(e) =>
-                                      updateStatField(jug, activeJuego, 'ij_str', e.target.value)
-                                    }
-                                    className="w-12 rounded border border-slate-300 px-1 py-1 text-center text-xs"
-                                    placeholder="0.0"
-                                  />
-                                ) : (
-                                  d.ij_str
-                                )}
-                              </td>
-                              <td className="px-1 py-1.5 text-center">
+                              <td className={`px-1 py-1.5 text-center transition-colors ${tdClass(jug.id, 'pa')}`}>
                                 {isScorekeeper ? (
                                   <select
                                     value={d.pa}
+                                    onFocus={() => setActiveCell({ playerId: jug.id, col: 'pa' })}
                                     onChange={(e) =>
                                       updateStatField(jug, activeJuego, 'pa', Number(e.target.value))
                                     }
@@ -706,21 +749,12 @@ export default function JuegosPage() {
                     <thead className="border-b border-slate-200 bg-slate-50 uppercase text-slate-600">
                       <tr>
                         <th className="px-3 py-2">Lanzador</th>
-                        <th className="px-1.5 py-2 text-center">IP</th>
-                        <th className="px-1.5 py-2 text-center">VB</th>
-                        <th className="px-1.5 py-2 text-center">C</th>
-                        <th className="px-1.5 py-2 text-center">CL</th>
-                        <th className="px-1.5 py-2 text-center">H</th>
-                        <th className="px-1.5 py-2 text-center">2B</th>
-                        <th className="px-1.5 py-2 text-center">3B</th>
-                        <th className="px-1.5 py-2 text-center">HR</th>
-                        <th className="px-1.5 py-2 text-center">K</th>
-                        <th className="px-1.5 py-2 text-center">BB</th>
-                        <th className="px-1.5 py-2 text-center">DB</th>
-                        <th className="px-1.5 py-2 text-center">W</th>
-                        <th className="px-1.5 py-2 text-center">G</th>
-                        <th className="px-1.5 py-2 text-center">P</th>
-                        <th className="px-1.5 py-2 text-center">JS</th>
+                        <th className={`px-1.5 py-2 text-center transition-colors ${thClass('ip_str')}`}>IP</th>
+                        {PITCHEO_NUM_COLS.map((c) => (
+                          <th key={c.key} className={`px-1.5 py-2 text-center transition-colors ${thClass(c.key)}`}>
+                            {c.label}
+                          </th>
+                        ))}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -733,68 +767,27 @@ export default function JuegosPage() {
                       ) : (
                         currentRoster.map((jug) => {
                           const d = getPlayerDraft(jug, activeJuego);
+                          const rowActive = activeCell?.playerId === jug.id;
                           return (
-                            <tr key={jug.id} className="hover:bg-slate-50">
-                              <td className="px-3 py-2 font-semibold text-slate-900 whitespace-nowrap">
+                            <tr key={jug.id} className={rowActive ? 'bg-blue-50/60' : 'hover:bg-slate-50'}>
+                              <td
+                                className={`px-3 py-2 font-semibold whitespace-nowrap transition-colors ${
+                                  rowActive ? 'bg-blue-100 text-blue-950' : 'text-slate-900'
+                                }`}
+                              >
                                 {jug.numero}. {jug.nombre}
                               </td>
-                              <td className="px-1 py-1.5 text-center">
-                                {isScorekeeper ? (
-                                  <input
-                                    type="text"
-                                    value={d.ip_str}
-                                    onChange={(e) =>
-                                      updateStatField(jug, activeJuego, 'ip_str', e.target.value)
-                                    }
-                                    className="w-12 rounded border border-slate-300 px-1 py-1 text-center text-xs"
-                                    placeholder="0.0"
-                                  />
-                                ) : (
-                                  d.ip_str
-                                )}
+                              <td className={`px-1 py-1.5 text-center transition-colors ${tdClass(jug.id, 'ip_str')}`}>
+                                {inningStepper(jug, activeJuego, 'ip_str', d.ip_str)}
                               </td>
-                              <td className="px-1 py-1.5 text-center">
-                                {numInput(jug, activeJuego, 'p_vb', d.p_vb)}
-                              </td>
-                              <td className="px-1 py-1.5 text-center">
-                                {numInput(jug, activeJuego, 'p_c', d.p_c)}
-                              </td>
-                              <td className="px-1 py-1.5 text-center">
-                                {numInput(jug, activeJuego, 'p_cl', d.p_cl)}
-                              </td>
-                              <td className="px-1 py-1.5 text-center">
-                                {numInput(jug, activeJuego, 'p_h', d.p_h)}
-                              </td>
-                              <td className="px-1 py-1.5 text-center">
-                                {numInput(jug, activeJuego, 'p_2b', d.p_2b)}
-                              </td>
-                              <td className="px-1 py-1.5 text-center">
-                                {numInput(jug, activeJuego, 'p_3b', d.p_3b)}
-                              </td>
-                              <td className="px-1 py-1.5 text-center">
-                                {numInput(jug, activeJuego, 'p_hr', d.p_hr)}
-                              </td>
-                              <td className="px-1 py-1.5 text-center">
-                                {numInput(jug, activeJuego, 'p_k', d.p_k)}
-                              </td>
-                              <td className="px-1 py-1.5 text-center">
-                                {numInput(jug, activeJuego, 'p_bb', d.p_bb)}
-                              </td>
-                              <td className="px-1 py-1.5 text-center">
-                                {numInput(jug, activeJuego, 'p_db', d.p_db)}
-                              </td>
-                              <td className="px-1 py-1.5 text-center">
-                                {numInput(jug, activeJuego, 'p_w', d.p_w)}
-                              </td>
-                              <td className="px-1 py-1.5 text-center">
-                                {numInput(jug, activeJuego, 'p_g', d.p_g)}
-                              </td>
-                              <td className="px-1 py-1.5 text-center">
-                                {numInput(jug, activeJuego, 'p_p', d.p_p)}
-                              </td>
-                              <td className="px-1 py-1.5 text-center">
-                                {numInput(jug, activeJuego, 'p_js', d.p_js)}
-                              </td>
+                              {PITCHEO_NUM_COLS.map((c) => (
+                                <td
+                                  key={c.key}
+                                  className={`px-1 py-1.5 text-center transition-colors ${tdClass(jug.id, c.key)}`}
+                                >
+                                  {numInput(jug, activeJuego, c.key, Number(d[c.key]) || 0)}
+                                </td>
+                              ))}
                             </tr>
                           );
                         })
