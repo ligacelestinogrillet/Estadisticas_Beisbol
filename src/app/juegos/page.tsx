@@ -90,13 +90,42 @@ export default function JuegosPage() {
   const [editSemana, setEditSemana] = useState('1');
   const [editNumJuego, setEditNumJuego] = useState('1');
   const [activeCell, setActiveCell] = useState<{ playerId: string; col: string } | null>(null);
+  const [filterFecha, setFilterFecha] = useState<string>('');
+  const [filterSemana, setFilterSemana] = useState<string>('');
 
-  const activeJuego = juegos.find((j) => j.id === activeJuegoId) || juegos[0] || null;
+  const semanasDisponibles = Array.from(
+    new Set(juegos.map((j) => j.semana_calendario))
+  ).sort((a, b) => a - b);
+
+  const filteredJuegos = juegos.filter(
+    (j) =>
+      (!filterFecha || j.fecha === filterFecha) &&
+      (!filterSemana || j.semana_calendario === Number(filterSemana))
+  );
+
+  const activeJuego =
+    filteredJuegos.find((j) => j.id === activeJuegoId) || filteredJuegos[0] || null;
+
+  const getGameSaveStatus = (j: Juego) => {
+    const hasLocal = stats.some(
+      (s) => s.juego_id === j.id && s.equipo_id === j.equipo_local_id
+    );
+    const hasVis = stats.some(
+      (s) => s.juego_id === j.id && s.equipo_id === j.equipo_visitante_id
+    );
+    return {
+      hasLocal,
+      hasVis,
+      complete: hasLocal && hasVis,
+      partial: (hasLocal || hasVis) && !(hasLocal && hasVis),
+    };
+  };
 
   const openJuego = (j: Juego) => {
     setActiveJuegoId(j.id);
     setDraftStats({});
     setMsg('');
+    setBoxMsg(null);
   };
 
   const getPlayerDraft = (jugador: Jugador, juego: Juego): EditableStat => {
@@ -484,30 +513,82 @@ export default function JuegosPage() {
       <div className="space-y-6">
         {/* Lista de juegos (arriba para dar ancho completo a las estadísticas) */}
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
-          <h2 className="text-sm font-bold uppercase text-slate-700">
-            Juegos ({juegos.length})
-          </h2>
-          {juegos.length === 0 ? (
-            <div className="text-xs text-slate-400">No hay juegos cargados.</div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-sm font-bold uppercase text-slate-700">
+              Juegos ({filterFecha || filterSemana ? `${filteredJuegos.length} de ${juegos.length}` : juegos.length})
+            </h2>
+
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <label className="flex items-center gap-1.5 text-slate-600">
+                <span className="font-medium">Sem. Cal.:</span>
+                <select
+                  value={filterSemana}
+                  onChange={(e) => setFilterSemana(e.target.value)}
+                  className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs focus:border-blue-600 focus:outline-none"
+                >
+                  <option value="">Todas</option>
+                  {semanasDisponibles.map((sem) => (
+                    <option key={sem} value={sem}>
+                      Semana {sem}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="flex items-center gap-1.5 text-slate-600">
+                <span className="font-medium">Fecha:</span>
+                <input
+                  type="date"
+                  value={filterFecha}
+                  onChange={(e) => setFilterFecha(e.target.value)}
+                  className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs focus:border-blue-600 focus:outline-none"
+                />
+              </label>
+
+              {(filterFecha || filterSemana) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilterFecha('');
+                    setFilterSemana('');
+                  }}
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100"
+                >
+                  Limpiar
+                </button>
+              )}
+            </div>
+          </div>
+
+          {filteredJuegos.length === 0 ? (
+            <div className="text-xs text-slate-400">
+              {juegos.length === 0
+                ? 'No hay juegos cargados.'
+                : 'No hay juegos que coincidan con la fecha o semana seleccionada.'}
+            </div>
           ) : (
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4 max-h-[220px] overflow-y-auto">
-              {juegos.map((j) => {
+              {filteredJuegos.map((j) => {
                 const l = equipoMap.get(j.equipo_local_id);
                 const v = equipoMap.get(j.equipo_visitante_id);
                 const selected = activeJuego?.id === j.id;
+                const st = getGameSaveStatus(j);
+                const cardStyle = st.complete
+                  ? selected
+                    ? 'border-emerald-500 bg-emerald-50 ring-2 ring-blue-500'
+                    : 'border-emerald-400 bg-emerald-50/80 hover:bg-emerald-50'
+                  : selected
+                  ? 'border-blue-400 bg-blue-50 ring-1 ring-blue-400'
+                  : 'border-slate-200 hover:bg-slate-50';
                 return (
                   <div
                     key={j.id}
                     onClick={() => openJuego(j)}
-                    className={`rounded-lg border p-2.5 text-xs cursor-pointer transition ${
-                      selected
-                        ? 'border-blue-300 bg-blue-50'
-                        : 'border-slate-200 hover:bg-slate-50'
-                    }`}
+                    className={`rounded-lg border p-2.5 text-xs cursor-pointer transition ${cardStyle}`}
                   >
                     <div className="flex items-center justify-between text-[11px] text-slate-500 mb-1">
                       <span>
-                        Juego #{j.numero_juego} · {j.fecha}
+                        Juego #{j.numero_juego} · {j.fecha} · Sem. {j.semana_calendario}
                       </span>
                       {isScorekeeper && (
                         <button
@@ -524,6 +605,21 @@ export default function JuegosPage() {
                     </div>
                     <div className="font-semibold text-slate-900">
                       {l?.nombre || 'Equipo 1'} vs {v?.nombre || 'Equipo 2'}
+                    </div>
+                    <div className="mt-1.5">
+                      {st.complete ? (
+                        <span className="inline-block rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                          ✓ Completo (2/2)
+                        </span>
+                      ) : st.partial ? (
+                        <span className="inline-block rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 border border-amber-300">
+                          1/2 guardado
+                        </span>
+                      ) : (
+                        <span className="inline-block rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-500">
+                          Pendiente
+                        </span>
+                      )}
                     </div>
                   </div>
                 );
@@ -618,6 +714,7 @@ export default function JuegosPage() {
                         teamSide === 'local' ? 'bg-blue-700 text-white' : 'text-slate-600'
                       }`}
                     >
+                      {getGameSaveStatus(activeJuego).hasLocal ? '✓ ' : ''}
                       {equipoMap.get(activeJuego.equipo_local_id)?.nombre || 'Local'}
                     </button>
                     <button
@@ -627,6 +724,7 @@ export default function JuegosPage() {
                         teamSide === 'visitante' ? 'bg-blue-700 text-white' : 'text-slate-600'
                       }`}
                     >
+                      {getGameSaveStatus(activeJuego).hasVis ? '✓ ' : ''}
                       {equipoMap.get(activeJuego.equipo_visitante_id)?.nombre || 'Visitante'}
                     </button>
                   </div>
