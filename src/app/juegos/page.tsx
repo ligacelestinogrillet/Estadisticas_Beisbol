@@ -249,6 +249,17 @@ export default function JuegosPage() {
       : activeJuego.equipo_visitante_id
     : '';
   const currentRoster = jugadores.filter((j) => j.equipo_id === currentTeamId);
+  const currentDrafts = activeJuego
+    ? currentRoster.map((j) => getPlayerDraft(j, activeJuego))
+    : [];
+  const sumField = (key: keyof EditableStat) =>
+    currentDrafts.reduce((acc, d) => acc + (Number(d[key]) || 0), 0);
+  const totalGameAL = currentDrafts.reduce(
+    (acc, d) => acc + calcAL(d.vb, d.bb, d.db, d.sf),
+    0
+  );
+  const totalGameIJOuts = currentDrafts.reduce((acc, d) => acc + ipToOuts(d.ij_str), 0);
+  const totalGameIPOuts = currentDrafts.reduce((acc, d) => acc + ipToOuts(d.ip_str), 0);
 
   const thClass = (col: string) =>
     activeCell?.col === col ? 'bg-blue-700 text-white' : '';
@@ -743,6 +754,21 @@ export default function JuegosPage() {
                         })
                       )}
                     </tbody>
+                    {currentRoster.length > 0 && (
+                      <tfoot className="border-t-2 border-slate-300 bg-slate-100 font-bold text-slate-900">
+                        <tr>
+                          <td className="px-3 py-2.5">TOTAL COLECTIVO</td>
+                          <td className="px-1.5 py-2.5 text-center text-blue-800">{totalGameAL}</td>
+                          {OFENSIVA_NUM_COLS.map((c) => (
+                            <td key={c.key} className="px-1.5 py-2.5 text-center">
+                              {sumField(c.key)}
+                            </td>
+                          ))}
+                          <td className="px-1.5 py-2.5 text-center">{outsToIp(totalGameIJOuts)}</td>
+                          <td className="px-1.5 py-2.5 text-center">—</td>
+                        </tr>
+                      </tfoot>
+                    )}
                   </table>
                 ) : (
                   <table className="w-full text-left text-xs">
@@ -793,6 +819,21 @@ export default function JuegosPage() {
                         })
                       )}
                     </tbody>
+                    {currentRoster.length > 0 && (
+                      <tfoot className="border-t-2 border-slate-300 bg-slate-100 font-bold text-slate-900">
+                        <tr>
+                          <td className="px-3 py-2.5">TOTAL COLECTIVO</td>
+                          <td className="px-1.5 py-2.5 text-center text-emerald-800">
+                            {outsToIp(totalGameIPOuts)}
+                          </td>
+                          {PITCHEO_NUM_COLS.map((c) => (
+                            <td key={c.key} className="px-1.5 py-2.5 text-center">
+                              {sumField(c.key)}
+                            </td>
+                          ))}
+                        </tr>
+                      </tfoot>
+                    )}
                   </table>
                 )}
               </div>
