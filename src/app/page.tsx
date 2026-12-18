@@ -156,12 +156,14 @@ export default function HomePage() {
             disabled={!activeEquipo || !categoria || loading}
             onClick={() => {
               if (!activeEquipo || !categoria) return;
+              const teamStats = stats.filter((s) => s.equipo_id === activeEquipo.id);
+              const gamesWithStats = new Set(teamStats.map((s) => s.juego_id)).size;
               void exportTeamColectivoExcel(
                 activeEquipo,
                 categoria,
                 jugadores.filter((j) => j.equipo_id === activeEquipo.id),
-                stats.filter((s) => s.equipo_id === activeEquipo.id),
-                teamGames.length
+                teamStats,
+                gamesWithStats
               );
             }}
             className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
