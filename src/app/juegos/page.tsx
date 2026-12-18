@@ -362,6 +362,36 @@ export default function JuegosPage() {
     );
   };
 
+  const togglePitcherDecision = (
+    jug: Jugador,
+    juego: Juego,
+    field: 'p_g' | 'p_p',
+    checked: boolean
+  ) => {
+    setActiveCell({ playerId: jug.id, col: field });
+    const opposite: 'p_g' | 'p_p' = field === 'p_g' ? 'p_p' : 'p_g';
+    setDraftStats((prev) => {
+      const next = { ...prev };
+      for (const p of currentRoster) {
+        const key = `${juego.id}_${p.id}`;
+        const base = next[key] || getPlayerDraft(p, juego);
+        if (p.id === jug.id) {
+          next[key] = {
+            ...base,
+            [field]: checked ? 1 : 0,
+            ...(checked ? { [opposite]: 0 } : {}),
+          };
+        } else if (checked && Number(base[field]) !== 0) {
+          next[key] = {
+            ...base,
+            [field]: 0,
+          };
+        }
+      }
+      return next;
+    });
+  };
+
   const OFENSIVA_NUM_COLS: Array<{ key: keyof EditableStat; label: string }> = [
     { key: 'vb', label: 'VB' },
     { key: 'h', label: 'H' },
@@ -904,14 +934,40 @@ export default function JuegosPage() {
                               <td className={`px-1 py-1.5 text-center transition-colors ${tdClass(jug.id, 'ip_str')}`}>
                                 {inningStepper(jug, activeJuego, 'ip_str', d.ip_str)}
                               </td>
-                              {PITCHEO_NUM_COLS.map((c) => (
-                                <td
-                                  key={c.key}
-                                  className={`px-1 py-1.5 text-center transition-colors ${tdClass(jug.id, c.key)}`}
-                                >
-                                  {numInput(jug, activeJuego, c.key, Number(d[c.key]) || 0)}
-                                </td>
-                              ))}
+                              {PITCHEO_NUM_COLS.map((c) => {
+                                const isDecision = c.key === 'p_g' || c.key === 'p_p';
+                                const checked = Number(d[c.key]) > 0;
+                                return (
+                                  <td
+                                    key={c.key}
+                                    className={`px-1 py-1.5 text-center transition-colors ${tdClass(jug.id, c.key)}`}
+                                  >
+                                    {isDecision ? (
+                                      isScorekeeper ? (
+                                        <input
+                                          type="checkbox"
+                                          checked={checked}
+                                          onFocus={() => setActiveCell({ playerId: jug.id, col: c.key })}
+                                          onChange={(e) =>
+                                            togglePitcherDecision(
+                                              jug,
+                                              activeJuego,
+                                              c.key as 'p_g' | 'p_p',
+                                              e.target.checked
+                                            )
+                                          }
+                                          className="h-4 w-4 cursor-pointer rounded border-slate-300 text-blue-700 focus:ring-blue-500"
+                                          title={c.key === 'p_g' ? 'Juego Ganado (1 por juego)' : 'Juego Perdido (1 por juego)'}
+                                        />
+                                      ) : (
+                                        <span>{checked ? '✓' : '0'}</span>
+                                      )
+                                    ) : (
+                                      numInput(jug, activeJuego, c.key, Number(d[c.key]) || 0)
+                                    )}
+                                  </td>
+                                );
+                              })}
                             </tr>
                           );
                         })
