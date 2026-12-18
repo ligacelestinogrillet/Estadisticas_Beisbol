@@ -365,11 +365,13 @@ export default function JuegosPage() {
   const togglePitcherDecision = (
     jug: Jugador,
     juego: Juego,
-    field: 'p_g' | 'p_p',
+    field: 'p_g' | 'p_p' | 'p_js',
     checked: boolean
   ) => {
     setActiveCell({ playerId: jug.id, col: field });
-    const opposite: 'p_g' | 'p_p' = field === 'p_g' ? 'p_p' : 'p_g';
+    const others: Array<'p_g' | 'p_p' | 'p_js'> = (
+      ['p_g', 'p_p', 'p_js'] as const
+    ).filter((f) => f !== field);
     setDraftStats((prev) => {
       const next = { ...prev };
       for (const p of currentRoster) {
@@ -379,7 +381,9 @@ export default function JuegosPage() {
           next[key] = {
             ...base,
             [field]: checked ? 1 : 0,
-            ...(checked ? { [opposite]: 0 } : {}),
+            ...(checked
+              ? { [others[0]]: 0, [others[1]]: 0 }
+              : {}),
           };
         } else if (checked && Number(base[field]) !== 0) {
           next[key] = {
@@ -935,8 +939,14 @@ export default function JuegosPage() {
                                 {inningStepper(jug, activeJuego, 'ip_str', d.ip_str)}
                               </td>
                               {PITCHEO_NUM_COLS.map((c) => {
-                                const isDecision = c.key === 'p_g' || c.key === 'p_p';
+                                const isDecision =
+                                  c.key === 'p_g' || c.key === 'p_p' || c.key === 'p_js';
                                 const checked = Number(d[c.key]) > 0;
+                                const titleMap: Record<string, string> = {
+                                  p_g: 'Juego Ganado (1 por juego)',
+                                  p_p: 'Juego Perdido (1 por juego)',
+                                  p_js: 'Juego Salvado (1 por juego)',
+                                };
                                 return (
                                   <td
                                     key={c.key}
@@ -952,12 +962,12 @@ export default function JuegosPage() {
                                             togglePitcherDecision(
                                               jug,
                                               activeJuego,
-                                              c.key as 'p_g' | 'p_p',
+                                              c.key as 'p_g' | 'p_p' | 'p_js',
                                               e.target.checked
                                             )
                                           }
                                           className="h-4 w-4 cursor-pointer rounded border-slate-300 text-blue-700 focus:ring-blue-500"
-                                          title={c.key === 'p_g' ? 'Juego Ganado (1 por juego)' : 'Juego Perdido (1 por juego)'}
+                                          title={titleMap[c.key]}
                                         />
                                       ) : (
                                         <span>{checked ? '✓' : '0'}</span>
