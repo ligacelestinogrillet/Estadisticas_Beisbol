@@ -37,6 +37,8 @@ export default function ReportesPage() {
   const [juego2Id, setJuego2Id] = useState<string>('');
   const [statsJ1, setStatsJ1] = useState<EstadisticaJuego[]>([]);
   const [statsJ2, setStatsJ2] = useState<EstadisticaJuego[]>([]);
+  const [partRoster, setPartRoster] = useState<Jugador[]>([]);
+  const [savedGameIds, setSavedGameIds] = useState<Set<string>>(new Set());
   const [loadingPart, setLoadingPart] = useState(false);
 
   const loadReportData = useCallback(async () => {
@@ -60,6 +62,7 @@ export default function ReportesPage() {
           .eq('torneo_id', torneoId)
           .order('fecha', { ascending: true })
           .order('numero_juego', { ascending: true })
+          .order('id', { ascending: true })
           .range(from, to)
       ),
     ]);
@@ -76,6 +79,7 @@ export default function ReportesPage() {
           .select('*')
           .in('equipo_id', eqIds)
           .order('numero', { ascending: true })
+          .order('id', { ascending: true })
           .range(from, to)
       );
       setJugadores(jugList);
@@ -102,7 +106,36 @@ export default function ReportesPage() {
     equiposCat.find((e) => e.id === partEquipoId)?.id || equiposCat[0]?.id || '';
   const activePartEquipo = equiposCat.find((e) => e.id === activePartEquipoId) || null;
 
-  // Juegos ordenados cronológicamente para el equipo seleccionado
+  // Cargar roster exacto y juegos con estadísticas guardadas para el equipo seleccionado
+  useEffect(() => {
+    const loadTeamContext = async () => {
+      if (!isSupabaseConfigured || !activePartEquipoId) {
+        setPartRoster([]);
+        setSavedGameIds(new Set());
+        return;
+      }
+      const [{ data: rosterData }, savedRows] = await Promise.all([
+        supabase
+          .from('jugadores')
+          .select('*')
+          .eq('equipo_id', activePartEquipoId)
+          .order('numero', { ascending: true }),
+        fetchAllPages<{ juego_id: string }>((from, to) =>
+          supabase
+            .from('estadisticas_juego')
+            .select('juego_id')
+            .eq('equipo_id', activePartEquipoId)
+            .order('id', { ascending: true })
+            .range(from, to)
+        ),
+      ]);
+      setPartRoster((rosterData as Jugador[]) || []);
+      setSavedGameIds(new Set(savedRows.map((r) => r.juego_id)));
+    };
+    loadTeamContext();
+  }, [activePartEquipoId]);
+
+  // Solo juegos con estadísticas guardadas, ordenados cronológicamente para el equipo seleccionado
   const teamGames = useMemo(() => {
     if (!activePartEquipoId) return [];
     return juegos
@@ -110,13 +143,14 @@ export default function ReportesPage() {
         (j) =>
           j.categoria_id === activePartCatId &&
           (j.equipo_local_id === activePartEquipoId ||
-            j.equipo_visitante_id === activePartEquipoId)
+            j.equipo_visitante_id === activePartEquipoId) &&
+          savedGameIds.has(j.id)
       )
       .sort((a, b) => {
         if (a.fecha !== b.fecha) return a.fecha.localeCompare(b.fecha);
         return a.numero_juego - b.numero_juego;
       });
-  }, [juegos, activePartCatId, activePartEquipoId]);
+  }, [juegos, activePartCatId, activePartEquipoId, savedGameIds]);
 
   // Auto-seleccionar los últimos 2 juegos consecutivos cuando cambia el equipo
   useEffect(() => {
@@ -174,11 +208,6 @@ export default function ReportesPage() {
       rival?.nombre || 'Rival'
     }`;
   };
-
-  const partRoster = useMemo(
-    () => jugadores.filter((j) => j.equipo_id === activePartEquipoId),
-    [jugadores, activePartEquipoId]
-  );
 
   const evalRows = useMemo(() => {
     if (!activePartCat || !juego1Id || !juego2Id) return [];
