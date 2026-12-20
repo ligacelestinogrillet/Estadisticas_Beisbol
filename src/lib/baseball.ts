@@ -242,3 +242,102 @@ export function aggregatePlayerStats(
     era: calcERA(r.p_cl, r.ip_outs, categoria.innings_categoria),
   }));
 }
+
+export type ParticipationStatus = 'incumple' | 'cumple' | 'ausente' | 'normal';
+
+export interface ParticipationEvalRow {
+  jugador: Jugador;
+  j1: { al: number; ijOuts: number; pa: number };
+  j2: { al: number; ijOuts: number; pa: number };
+  regla: string;
+  detalle: string;
+  status: ParticipationStatus;
+}
+
+/**
+ * Evalúa las reglas de participación entre dos juegos consecutivos de un equipo:
+ * 1) Si no jugó en J1 (AL=0, IJ=0, PA≠Ausente), en J2 debe jugar al menos hasta juego_legal.
+ * 2) Si fue Bateador Designado (PA=BD) en J1, en J2 debe jugar al menos hasta juego_legal y no repetir BD.
+ */
+export function evaluateParticipationRules(
+  roster: Jugador[],
+  statsJ1: EstadisticaJuego[],
+  statsJ2: EstadisticaJuego[],
+  juegoLegalInnings: number
+): ParticipationEvalRow[] {
+  const legalOuts = Math.max(1, juegoLegalInnings) * 3;
+  const mapJ1 = new Map(statsJ1.map((s) => [s.jugador_id, s]));
+  const mapJ2 = new Map(statsJ2.map((s) => [s.jugador_id, s]));
+
+  const rows: ParticipationEvalRow[] = roster.map((jugador) => {
+    const s1 = mapJ1.get(jugador.id);
+    const s2 = mapJ2.get(jugador.id);
+
+    const al1 = s1 ? calcAL(s1.vb, s1.bb, s1.db, s1.sf) : 0;
+    const ij1Outs = s1?.ij_outs ?? 0;
+    const pa1 = s1?.pa ?? 0;
+
+    const al2 = s2 ? calcAL(s2.vb, s2.bb, s2.db, s2.sf) : 0;
+    const ij2Outs = s2?.ij_outs ?? 0;
+    const pa2 = s2?.pa ?? 0;
+
+    let regla = 'Participó en J1';
+    let detalle = 'Sin novedad';
+    let status: ParticipationStatus = 'normal';
+
+    if (pa1 === 2) {
+      // Regla 2: Fue Bateador Designado (BD) en J1
+      regla = 'Fue BD en Juego 1';
+      if (pa2 === 1) {
+        status = 'ausente';
+        detalle = 'Ausente en Juego 2';
+      } else if (ij2Outs >= legalOuts && pa2 !== 2) {
+        status = 'cumple';
+        detalle = `Jugó ${outsToIp(ij2Outs)} inn. (≥ ${juegoLegalInnings}.0)`;
+      } else {
+        status = 'incumple';
+        detalle =
+          pa2 === 2
+            ? 'Repitió como BD en Juego 2'
+            : `Solo jugó ${outsToIp(ij2Outs)} inn. (mín. ${juegoLegalInnings}.0)`;
+      }
+    } else if (al1 === 0 && ij1Outs === 0 && pa1 !== 1) {
+      // Regla 1: No jugó en J1 (AL=0, IJ=0, y no estuvo Ausente)
+      regla = 'No jugó en Juego 1 (AL=0)';
+      if (pa2 === 1) {
+        status = 'ausente';
+        detalle = 'Ausente en Juego 2';
+      } else if (ij2Outs >= legalOuts) {
+        status = 'cumple';
+        detalle = `Jugó ${outsToIp(ij2Outs)} inn. (≥ ${juegoLegalInnings}.0)`;
+      } else {
+        status = 'incumple';
+        detalle = `Solo jugó ${outsToIp(ij2Outs)} inn. (mín. ${juegoLegalInnings}.0)`;
+      }
+    } else if (pa1 === 1) {
+      regla = 'Ausente en Juego 1 (PA=A)';
+      detalle = 'Informativo (ausente en J1)';
+      status = 'ausente';
+    }
+
+    return {
+      jugador,
+      j1: { al: al1, ijOuts: ij1Outs, pa: pa1 },
+      j2: { al: al2, ijOuts: ij2Outs, pa: pa2 },
+      regla,
+      detalle,
+      status,
+    };
+  });
+
+  const order: Record<ParticipationStatus, number> = {
+    incumple: 0,
+    ausente: 1,
+    cumple: 2,
+    normal: 3,
+  };
+
+  return rows.sort(
+    (a, b) => order[a.status] - order[b.status] || a.jugador.numero - b.jugador.numero
+  );
+}

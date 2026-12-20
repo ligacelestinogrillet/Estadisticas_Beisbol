@@ -1,5 +1,12 @@
 import ExcelJS from 'exceljs';
-import { aggregatePlayerStats, calcAVG, calcERA, outsToIp } from './baseball';
+import {
+  aggregatePlayerStats,
+  calcAVG,
+  calcERA,
+  outsToIp,
+  paToCode,
+  type ParticipationEvalRow,
+} from './baseball';
 import type { Categoria, Equipo, EstadisticaJuego, Juego, Jugador } from './types';
 
 const THIN_BORDER: Partial<ExcelJS.Borders> = {
@@ -411,4 +418,113 @@ export async function exportCategoryColectivoExcel(
 
   const safeCat = categoria.nombre.replace(/[^a-zA-Z0-9_-]+/g, '_');
   await downloadWorkbook(wb, `Total_Colectivo_${safeCat}_Todos_Equipos.xlsx`);
+}
+
+export async function exportParticipationExcel(
+  equipo: Equipo,
+  categoria: Categoria,
+  j1Label: string,
+  j2Label: string,
+  rows: ParticipationEvalRow[]
+) {
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('Control Participacion');
+
+  ws.columns = [
+    { width: 6 },
+    { width: 32 },
+    { width: 8 },
+    { width: 8 },
+    { width: 8 },
+    { width: 8 },
+    { width: 8 },
+    { width: 8 },
+    { width: 26 },
+    { width: 34 },
+    { width: 14 },
+  ];
+
+  ws.mergeCells('A1:K1');
+  const title = ws.getCell('A1');
+  title.value = `CONTROL DE PARTICIPACIÓN - ${equipo.numero}.- ${equipo.nombre} (${categoria.nombre})`;
+  title.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1D4ED8' } };
+  title.font = { color: { argb: 'FFFFFFFF' }, bold: true, size: 11 };
+  title.alignment = { horizontal: 'center', vertical: 'middle' };
+  ws.getRow(1).height = 24;
+
+  ws.mergeCells('A2:K2');
+  const sub = ws.getCell('A2');
+  sub.value = `Juego 1: ${j1Label}  |  Juego 2: ${j2Label}  |  Juego Legal: ${categoria.juego_legal}.0 innings`;
+  sub.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+  sub.font = { bold: true, size: 10 };
+  sub.alignment = { horizontal: 'center', vertical: 'middle' };
+
+  const headers = [
+    'N°',
+    'Jugador',
+    'J1 AL',
+    'J1 IJ',
+    'J1 PA',
+    'J2 AL',
+    'J2 IJ',
+    'J2 PA',
+    'Condición Evaluada',
+    'Detalle',
+    'Estado',
+  ];
+  const hRow = ws.getRow(4);
+  headers.forEach((h, i) => {
+    const cell = hRow.getCell(i + 1);
+    cell.value = h;
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
+    cell.font = { color: { argb: 'FFFFFFFF' }, bold: true, size: 9 };
+    cell.alignment = { horizontal: 'center', vertical: 'middle' };
+    cell.border = THIN_BORDER;
+  });
+
+  const statusText: Record<ParticipationEvalRow['status'], string> = {
+    incumple: 'INCUMPLE',
+    cumple: 'CUMPLE',
+    ausente: 'AUSENTE',
+    normal: 'NORMAL',
+  };
+  const statusBg: Record<ParticipationEvalRow['status'], string> = {
+    incumple: 'FFFEE2E2',
+    cumple: 'FFDCFCE7',
+    ausente: 'FFFEF3C7',
+    normal: 'FFF8FAFC',
+  };
+
+  rows.forEach((r, idx) => {
+    const row = ws.getRow(5 + idx);
+    const vals = [
+      r.jugador.numero,
+      r.jugador.nombre,
+      r.j1.al,
+      outsToIp(r.j1.ijOuts),
+      paToCode(r.j1.pa),
+      r.j2.al,
+      outsToIp(r.j2.ijOuts),
+      paToCode(r.j2.pa),
+      r.regla,
+      r.detalle,
+      statusText[r.status],
+    ];
+    vals.forEach((v, cIdx) => {
+      const cell = row.getCell(cIdx + 1);
+      cell.value = v;
+      cell.border = THIN_BORDER;
+      cell.font = { size: 9, bold: cIdx === 10 };
+      cell.alignment = {
+        horizontal: cIdx === 1 || cIdx === 8 || cIdx === 9 ? 'left' : 'center',
+        vertical: 'middle',
+      };
+      if (cIdx === 10) {
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: statusBg[r.status] } };
+      }
+    });
+  });
+
+  const safeName = `${equipo.numero}_${equipo.nombre}`.replace(/[^a-zA-Z0-9_-]+/g, '_');
+  await downloadWorkbook(wb, `Control_Participacion_${safeName}.xlsx`);
 }
