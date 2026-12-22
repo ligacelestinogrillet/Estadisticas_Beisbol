@@ -86,6 +86,24 @@ export function useCategoryData(torneoId: string, categoriaId: string) {
     const eqIds = eqList.map((e) => e.id);
     const jgIds = jgList.map((j) => j.id);
 
+    const fetchStatsInChunks = async (ids: string[]) => {
+      const chunkSize = 50;
+      const allStats: EstadisticaJuego[] = [];
+      for (let i = 0; i < ids.length; i += chunkSize) {
+        const chunk = ids.slice(i, i + chunkSize);
+        const rows = await fetchAllPages<EstadisticaJuego>((from, to) =>
+          supabase
+            .from('estadisticas_juego')
+            .select('*')
+            .in('juego_id', chunk)
+            .order('id', { ascending: true })
+            .range(from, to)
+        );
+        allStats.push(...rows);
+      }
+      return allStats;
+    };
+
     const [jugList, stList] = await Promise.all([
       eqIds.length > 0
         ? fetchAllPages<Jugador>((from, to) =>
@@ -98,16 +116,7 @@ export function useCategoryData(torneoId: string, categoriaId: string) {
               .range(from, to)
           )
         : Promise.resolve([]),
-      jgIds.length > 0
-        ? fetchAllPages<EstadisticaJuego>((from, to) =>
-            supabase
-              .from('estadisticas_juego')
-              .select('*')
-              .in('juego_id', jgIds)
-              .order('id', { ascending: true })
-              .range(from, to)
-          )
-        : Promise.resolve([]),
+      jgIds.length > 0 ? fetchStatsInChunks(jgIds) : Promise.resolve([]),
     ]);
 
     setJugadores(jugList);
