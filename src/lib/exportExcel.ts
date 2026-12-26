@@ -397,7 +397,8 @@ export async function exportCategoryColectivoExcel(
   categoria: Categoria,
   jugadores: Jugador[],
   stats: EstadisticaJuego[],
-  juegos: Juego[]
+  _juegos: Juego[],
+  gamesCountByTeam?: Map<string, number>
 ) {
   const wb = new ExcelJS.Workbook();
   const usedNames = new Set<string>();
@@ -405,7 +406,9 @@ export async function exportCategoryColectivoExcel(
   for (const eq of equipos) {
     const jugEq = jugadores.filter((j) => j.equipo_id === eq.id);
     const stEq = stats.filter((s) => s.equipo_id === eq.id);
-    const gamesCount = new Set(stEq.map((s) => s.juego_id)).size;
+    const gamesCount = gamesCountByTeam
+      ? gamesCountByTeam.get(eq.id) ?? 0
+      : new Set(stEq.map((s) => s.juego_id)).size;
 
     let sheetName = sanitizeSheetName(`${eq.numero}.- ${eq.nombre}`);
     if (usedNames.has(sheetName)) {

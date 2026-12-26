@@ -5,7 +5,7 @@ import { FileSpreadsheet } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { LeagueSelectors } from '@/components/LeagueSelectors';
 import { aggregatePlayerStats, formatAVG, formatERA, outsToIp } from '@/lib/baseball';
-import { useCategoryData, useLeagueSelection } from '@/lib/useLeagueData';
+import { useCategorySummary, useLeagueSelection } from '@/lib/useLeagueData';
 
 const LIMIT_OPTIONS = [15, 20, 25, 30, 35, 40, 45, 50];
 
@@ -19,7 +19,7 @@ export default function LideresPage() {
     setCategoriaId,
   } = useLeagueSelection();
 
-  const { equipos, jugadores, stats, loading } = useCategoryData(torneoId, categoriaId);
+  const { equipos, jugadores, stats, loading } = useCategorySummary(torneoId, categoriaId);
   const categoria = categorias.find((c) => c.id === categoriaId);
   const torneo = torneos.find((t) => t.id === torneoId);
   const [mostrarTodos, setMostrarTodos] = useState(false);

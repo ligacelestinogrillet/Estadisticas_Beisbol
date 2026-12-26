@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Award, ClipboardList, FileSpreadsheet } from 'lucide-react';
 import { LeagueSelectors } from '@/components/LeagueSelectors';
@@ -14,7 +14,9 @@ import {
   paToCode,
 } from '@/lib/baseball';
 import { exportCategoryColectivoExcel, exportTeamColectivoExcel } from '@/lib/exportExcel';
-import { useCategoryData, useLeagueSelection } from '@/lib/useLeagueData';
+import { isSupabaseConfigured, supabase } from '@/lib/supabase';
+import type { EstadisticaJuego } from '@/lib/types';
+import { useCategorySummary, useLeagueSelection } from '@/lib/useLeagueData';
 
 export default function HomePage() {
   const {
@@ -27,17 +29,36 @@ export default function HomePage() {
     loadingMeta,
   } = useLeagueSelection();
 
-  const { equipos, jugadores, juegos, stats, loading } = useCategoryData(torneoId, categoriaId);
+  const { equipos, jugadores, juegos, stats, gamesCountByTeam, loading } = useCategorySummary(
+    torneoId,
+    categoriaId
+  );
   const categoria = categorias.find((c) => c.id === categoriaId);
 
   const [selectedEquipoId, setSelectedEquipoId] = useState<string>('');
   const [selectedJuegoId, setSelectedJuegoId] = useState<string>('total');
   const [vista, setVista] = useState<'ofensiva' | 'pitcheo'>('ofensiva');
+  const [singleGameStats, setSingleGameStats] = useState<EstadisticaJuego[]>([]);
 
   const activeEquipoId =
     equipos.find((e) => e.id === selectedEquipoId)?.id || equipos[0]?.id || '';
   const activeEquipo = equipos.find((e) => e.id === activeEquipoId) || null;
   const equipoMap = new Map(equipos.map((e) => [e.id, e]));
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !activeEquipoId || selectedJuegoId === 'total') {
+      setSingleGameStats([]);
+      return;
+    }
+    supabase
+      .from('estadisticas_juego')
+      .select('*')
+      .eq('juego_id', selectedJuegoId)
+      .eq('equipo_id', activeEquipoId)
+      .then(({ data }) => {
+        setSingleGameStats((data as EstadisticaJuego[]) || []);
+      });
+  }, [activeEquipoId, selectedJuegoId]);
 
   // Juegos donde participó el equipo seleccionado
   const teamGames = activeEquipo
@@ -48,7 +69,7 @@ export default function HomePage() {
 
   const filteredStats =
     activeEquipo && selectedJuegoId !== 'total'
-      ? stats.filter((s) => s.equipo_id === activeEquipo.id && s.juego_id === selectedJuegoId)
+      ? singleGameStats
       : activeEquipo
       ? stats.filter((s) => s.equipo_id === activeEquipo.id)
       : [];
@@ -157,7 +178,7 @@ export default function HomePage() {
             onClick={() => {
               if (!activeEquipo || !categoria) return;
               const teamStats = stats.filter((s) => s.equipo_id === activeEquipo.id);
-              const gamesWithStats = new Set(teamStats.map((s) => s.juego_id)).size;
+              const gamesWithStats = gamesCountByTeam.get(activeEquipo.id) ?? 0;
               void exportTeamColectivoExcel(
                 activeEquipo,
                 categoria,
@@ -176,7 +197,14 @@ export default function HomePage() {
             disabled={equipos.length === 0 || !categoria || loading}
             onClick={() => {
               if (!categoria) return;
-              void exportCategoryColectivoExcel(equipos, categoria, jugadores, stats, juegos);
+              void exportCategoryColectivoExcel(
+                equipos,
+                categoria,
+                jugadores,
+                stats,
+                juegos,
+                gamesCountByTeam
+              );
             }}
             className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
           >

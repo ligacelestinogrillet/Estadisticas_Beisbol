@@ -6,7 +6,7 @@ import { LeagueSelectors } from '@/components/LeagueSelectors';
 import { useAuth } from '@/context/AuthContext';
 import { aggregatePlayerStats, formatAVG, formatERA, outsToIp } from '@/lib/baseball';
 import { supabase } from '@/lib/supabase';
-import { useCategoryData, useLeagueSelection } from '@/lib/useLeagueData';
+import { useCategorySummary, useLeagueSelection } from '@/lib/useLeagueData';
 
 export default function EquiposPage() {
   const { isAdmin: isScorekeeper } = useAuth();
@@ -19,7 +19,7 @@ export default function EquiposPage() {
     setCategoriaId,
   } = useLeagueSelection();
 
-  const { equipos, jugadores, stats, loading, reload } = useCategoryData(torneoId, categoriaId);
+  const { equipos, jugadores, stats, loading, reload } = useCategorySummary(torneoId, categoriaId);
   const categoria = categorias.find((c) => c.id === categoriaId);
 
   const [selectedEquipoId, setSelectedEquipoId] = useState<string>('');
